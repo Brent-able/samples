@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fretboard Note Randomizer Overlay</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Tone.js for audio playback -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    
+    <!-- Configure Tailwind for custom theme setup -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /*
+         * This custom CSS ensures a transparent background for OBS.
+         * OBS users must ensure "Shutdown source when not active" is checked
+         * and the height/width of the source matches the browser's viewport.
+         */
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: transparent; /* Essential for OBS transparency */
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Enforce large text rendering without pixelation */
+        #note-display {
+            -webkit-text-stroke: 1px #000; /* Optional: Text stroke for better readability over busy backgrounds */
+        }
+    </style>
+</head>
+<body class="font-sans flex items-center justify-center">
+
+    <!-- The main display element -->
+    <div id="note-display" class="
+        text-8xl md:text-[15rem] lg:text-[20rem] xl:text-[25rem] 
+        font-extrabold text-yellow-300 
+        opacity-90 transition-all duration-500 ease-in-out
+        p-8 rounded-xl shadow-2xl tracking-tight
+        select-none
+    ">
+        START
+    </div>
+
+    <script>
+        // Array of all 12 musical notes in Western music. Octave 4 is appended for Tone.js playback.
+        const musicalNotes = ["A4", "A#4", "B4", "C4", "C#4", "D4", "D#4", "E4", "F4", "F#4", "G4", "G#4"];
+        const displayElement = document.getElementById('note-display');
+        
+        // Configuration
+        const silentDurationMs = 15000; // 15 seconds of silent practice
+        const soundDurationSeconds = "5s"; // 5 seconds of sound confirmation
+        const updateIntervalMs = silentDurationMs + 5000; // Total cycle: 20000ms (20 seconds)
+        let lastNote = "";
+
+        // Tone.js Synth initialization
+        let synth;
+
+        /**
+         * Initializes the Tone.js audio engine and synthesizer.
+         */
+        function initializeAudio() {
+            // Check if Tone.js loaded successfully
+            if (window.Tone) {
+                // Initialize a simple Synth and connect it to the master output
+                synth = new Tone.Synth().toDestination();
+                
+                // Attempt to start the AudioContext.
+                Tone.start().then(() => {
+                    console.log("AudioContext started successfully.");
+                }).catch(e => {
+                    console.error("Could not start AudioContext. Sound will not play:", e);
+                });
+            } else {
+                console.error("Tone.js not found. Audio functionality is disabled.");
+            }
+        }
+
+        /**
+         * Picks a random note from the array, ensuring it's not the same as the last one.
+         * @returns {string} The randomly selected note with octave (e.g., "C4").
+         */
+        function getRandomNote() {
+            let newNote = lastNote;
+            // Loop until a note different from the last one is selected
+            while (newNote === lastNote) {
+                const randomIndex = Math.floor(Math.random() * musicalNotes.length);
+                newNote = musicalNotes[randomIndex];
+            }
+            lastNote = newNote;
+            return newNote;
+        }
+
+        /**
+         * Updates the note displayed on the screen and schedules the sound to play later.
+         */
+        function updateNoteDisplay() {
+            // 1. Fade out the current note (transition takes 500ms)
+            displayElement.classList.add('opacity-0', 'scale-95');
+            
+            // Wait 500ms for visual fade-out before updating content
+            setTimeout(() => {
+                // 2. Visual Update (Change note name and fade in)
+                const newNoteFull = getRandomNote();
+                
+                // Extract the display text (e.g., "C#") by removing the octave number
+                const newNoteDisplay = newNoteFull.replace(/[0-9]/g, '');
+
+                // Update the visual display
+                displayElement.textContent = newNoteDisplay;
+                
+                // 3. Color and Fade back in
+                const colorClasses = ['text-yellow-300', 'text-teal-400', 'text-pink-300', 'text-white'];
+                
+                // Remove all color classes
+                colorClasses.forEach(cls => displayElement.classList.remove(cls));
+
+                // Add a new color class based on the note index for a subtle change
+                const colorIndex = musicalNotes.indexOf(newNoteFull) % colorClasses.length;
+                displayElement.classList.add(colorClasses[colorIndex]);
+                
+                // Remove 'opacity-0' and 'scale-95' to trigger the fade-in and scale animation
+                displayElement.classList.remove('opacity-0', 'scale-95');
+
+                // 4. Schedule Sound Playback
+                // The note has been visually displayed. Now we wait 15 seconds before playing sound.
+                setTimeout(() => {
+                    if (synth) {
+                        // Play the note for 5 seconds using Tone.now() for reliable scheduling
+                        // The previous error is resolved by scheduling the start time explicitly
+                        synth.triggerAttackRelease(newNoteFull, soundDurationSeconds, Tone.now());
+                    }
+                }, silentDurationMs);
+
+            }, 500); // 500ms delay for fade transition
+        }
+
+        /**
+         * Starts the main randomization loop when the window loads.
+         */
+        window.onload = function() {
+            // Initialize Tone.js and the Synth
+            initializeAudio();
+
+            // Start immediately
+            updateNoteDisplay();
+            
+            // Set up the interval to repeat the update function every 20 seconds
+            setInterval(updateNoteDisplay, updateIntervalMs);
+        }
+    </script>
+</body>
+</html>
